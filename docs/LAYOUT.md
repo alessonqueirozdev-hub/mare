@@ -37,7 +37,7 @@ Header:
 |---|---|---|
 | 0 | `u8[8]` | magic, `MAREHUB\0` |
 | 8 | `u16` | version major (0) |
-| 10 | `u16` | version minor (2) |
+| 10 | `u16` | version minor (4) |
 | 12 | `u32` | header size (64) |
 | 16 | `u64` | registry size |
 | 24 | `u64` | control offset (64) |
@@ -121,7 +121,7 @@ Header:
 |---|---|---|
 | 0 | `u8[8]` | magic, `MARESEG\0` |
 | 8 | `u16` | version major (0) |
-| 10 | `u16` | version minor (2) |
+| 10 | `u16` | version minor (4) |
 | 12 | `u32` | header size (192) |
 | 16 | `u64` | segment size |
 | 24 | `u64` | control offset (192) |

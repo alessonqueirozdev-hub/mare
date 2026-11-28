@@ -495,3 +495,25 @@ fn the_registry_reads_the_same_from_both_sides() {
     assert_eq!(RegistryLayout::new(0), Err(LayoutError::SlotCount));
     assert_eq!(RegistryLayout::new(1025), Err(LayoutError::SlotCount));
 }
+
+/// The versions the specification states are the ones this crate writes:
+/// in its first sentence and in the header table of each segment.
+#[test]
+fn the_specification_states_the_versions_written() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/LAYOUT.md");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let (major, minor) = (mare_protocol::VERSION_MAJOR, mare_protocol::VERSION_MINOR);
+
+    let intro = format!("layout version {major}.{minor},");
+    assert!(text.contains(&intro), "the introduction must say `{intro}`");
+
+    // One row of each in the registry's header and in the client segment's.
+    for (word, offset, version) in [("major", 8, major), ("minor", 10, minor)] {
+        let rows: Vec<&str> = text
+            .lines()
+            .filter(|line| line.contains(&format!("version {word} (")))
+            .collect();
+        let expected = format!("| {offset} | `u16` | version {word} ({version}) |");
+        assert_eq!(rows, [&expected, &expected], "in docs/LAYOUT.md");
+    }
+}

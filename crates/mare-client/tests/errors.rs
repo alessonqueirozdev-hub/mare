@@ -58,6 +58,14 @@ impl Fake {
         fake
     }
 
+    /// Bytes a client maps of this registry, which is what it makes of it: a
+    /// system that rounds a segment up to a page (macOS, Windows) shows a
+    /// client more than the creator asked for, and the creator's own mapping
+    /// does not say so.
+    fn mapped_by_clients(&self) -> u64 {
+        SharedMemory::open(&self.hub.registry()).unwrap().len() as u64
+    }
+
     fn write(&self, header: &RegistryHeader) {
         assert!(self.memory.len() >= size_of::<RegistryHeader>());
         // SAFETY: the mapping starts on a page and holds the header; nothing
@@ -235,7 +243,7 @@ fn a_registry_too_small_is_refused() {
     // Too small for the header and the control block.
     for bytes in [1, 64, RegistryLayout::SLOTS_OFFSET as usize - 1] {
         let fake = Fake::empty(bytes);
-        let mapped = fake.memory.len() as u64;
+        let mapped = fake.mapped_by_clients();
         if mapped < RegistryLayout::SLOTS_OFFSET {
             assert_bad_registry(
                 &fake,
@@ -260,7 +268,7 @@ fn a_registry_too_small_is_refused() {
         &fake,
         LayoutError::Truncated {
             needed: all.size(),
-            available: fake.memory.len() as u64,
+            available: fake.mapped_by_clients(),
         },
     );
 }

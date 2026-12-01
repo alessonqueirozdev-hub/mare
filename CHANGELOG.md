@@ -23,7 +23,8 @@ break the protocol and the API.
   `Client::connect` says it.
 - A registry of another major version is `ConnectError::BadRegistry` whatever
   its hub state reads as, not "the hub is not running"; so are a state no hub
-  writes, a hub process id of zero, and a registry of no bytes.
+  writes, and a hub process id of zero. A registry of no bytes (a hub between
+  making it and giving it a size) is `ConnectError::HubNotRunning`.
 - A registry the system will not let the user open is `ConnectError::Io`
   ("the operating system refused: ..."), no longer `NoHub`.
 - `LayoutError`'s messages say "layout major version" and the longest client

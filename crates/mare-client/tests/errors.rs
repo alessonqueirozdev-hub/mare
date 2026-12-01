@@ -416,23 +416,13 @@ mod posix {
         }
     }
 
-    /// A name with no bytes behind it yet, as a hub leaves it if it dies as
-    /// it starts.
+    /// A name with no bytes behind it yet: a hub makes its registry in two
+    /// steps, and a client may look between them. The hub is starting, which
+    /// a client that retries on "not running" waits out.
     #[test]
-    fn a_registry_of_no_bytes_is_too_small() {
+    fn a_registry_of_no_bytes_is_a_hub_that_is_starting() {
         let raw = Raw::new(0o600, 0);
-        for error in refusals(&raw.hub) {
-            assert!(
-                matches!(
-                    error,
-                    ConnectError::BadRegistry(LayoutError::Truncated {
-                        needed: RegistryLayout::SLOTS_OFFSET,
-                        available: 0,
-                    })
-                ),
-                "{error:?}"
-            );
-        }
+        assert_not_running(&raw.hub);
     }
 
     /// A registry this user may not open is not reported as a missing hub.
@@ -440,7 +430,9 @@ mod posix {
     fn a_registry_that_may_not_be_opened_is_the_systems_refusal() {
         let raw = Raw::new(0, 4096);
         if SharedMemory::open(&raw.hub.registry()).is_ok() {
-            eprintln!("skipped: this user opens a segment whatever its mode (root?)");
+            // The mapping of the error is also tested, for any user, in the
+            // client's own tests (`cannot_open`).
+            eprintln!("SKIPPED: this user opens a segment whatever its mode (root?)");
             return;
         }
         for error in refusals(&raw.hub) {

@@ -293,11 +293,10 @@ struct Registry {
 fn cannot_open(error: io::Error) -> ConnectError {
     match error.kind() {
         io::ErrorKind::NotFound => ConnectError::NoHub(error),
-        // The name exists with no bytes behind it (not possible on Windows).
-        io::ErrorKind::InvalidData => ConnectError::BadRegistry(LayoutError::Truncated {
-            needed: RegistryLayout::SLOTS_OFFSET,
-            available: 0,
-        }),
+        // The name exists with no bytes behind it yet (not possible on
+        // Windows): a hub makes its registry in two steps, and this is
+        // between them. It is starting, and a client may try again.
+        io::ErrorKind::InvalidData => ConnectError::HubNotRunning,
         _ => ConnectError::Io(error),
     }
 }
@@ -811,5 +810,30 @@ impl Cycle<'_> {
             Some(ring) => ring.push(event),
             None => Err(event),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How a registry that cannot be opened is reported, whoever runs the
+    /// test (opening one the user may not is not possible as root).
+    #[test]
+    fn a_registry_that_cannot_be_opened_is_reported_by_why() {
+        let error = |kind| io::Error::new(kind, "test");
+        assert!(matches!(
+            cannot_open(error(io::ErrorKind::NotFound)),
+            ConnectError::NoHub(_)
+        ));
+        // A hub between making its registry and giving it a size.
+        assert!(matches!(
+            cannot_open(error(io::ErrorKind::InvalidData)),
+            ConnectError::HubNotRunning
+        ));
+        assert!(matches!(
+            cannot_open(error(io::ErrorKind::PermissionDenied)),
+            ConnectError::Io(_)
+        ));
     }
 }

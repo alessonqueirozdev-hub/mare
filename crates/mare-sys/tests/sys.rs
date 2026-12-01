@@ -166,8 +166,8 @@ const ASKED: Duration = Duration::from_micros(500);
 /// The soonest such a wait could end if it counted in whole milliseconds.
 const WHOLE: Duration = Duration::from_millis(1);
 
-/// How many times a timing test waits, and sleeps.
-const PAIRS: usize = 101;
+/// How many times a test of the wait itself waits, and sleeps.
+const PAIRS: usize = 1_000;
 
 /// One wait and one sleep of the system's own, both asked to take [`ASKED`]
 /// and timed back to back.
@@ -177,15 +177,15 @@ struct Pair {
 }
 
 /// Times `wait` (called with the pair's number) beside the system's sleep,
-/// [`PAIRS`] times, the two taking turns to go first.
-fn timed_pairs(mut wait: impl FnMut(usize)) -> Vec<Pair> {
+/// `pairs` times, the two taking turns to go first.
+fn timed_pairs(pairs: usize, mut wait: impl FnMut(usize)) -> Vec<Pair> {
     let timed = |run: &mut dyn FnMut()| {
         let start = Instant::now();
         run();
         start.elapsed()
     };
     let mut sleep = || std::thread::sleep(ASKED);
-    (0..PAIRS)
+    (0..pairs)
         .map(|i| {
             if i % 2 == 0 {
                 let wait = timed(&mut || wait(i));
@@ -218,17 +218,22 @@ fn timed_pairs(mut wait: impl FnMut(usize)) -> Vec<Pair> {
 ///
 /// Two things fail a set of waits:
 ///
-/// - fewer than a quarter of the pairs on time. A wait as precise as the
-///   sleep is delayed by other programs as often as the sleep beside it, so it
-///   ends no later than that sleep in about half the pairs, however loaded the
-///   machine; a quarter of 101 is five standard deviations below half;
-/// - the fastest wait late against the fastest sleep, with fewer than three
-///   quarters of the pairs on time. Other programs only ever delay a thread,
-///   so the fastest of each is the one they disturbed least, and on a busy
-///   machine this still finds a late wait after half the pairs have become a
-///   matter of chance. It does not do so alone: with sixteen busy programs on
-///   one processor, one sleep in a hundred got through at once and no wait
-///   did, while 99 pairs of 101 were level.
+/// - the fastest wait late against the fastest sleep. Other programs only
+///   ever delay a thread, so the fastest of each is the one they disturbed
+///   least, and a wait that is late even then is late. Each one that is not
+///   disturbed does come, with some probability `p` that busy machines make
+///   small: with 1 000 of each, and `p` at 1 %, the chance that no wait gets
+///   through while a sleep does is about `e^-10`. (Sixteen busy programs on
+///   one processor made `p` about 2 %; a hundred pairs were too few there.)
+///   A sleep that is later than the waits, as macOS's is on CI's runner (a
+///   median of 2.5 ms against 1.1 ms for a wait asked to take 1 ms), does not
+///   hide a late wait here, as it hides it from a comparison pair by pair;
+/// - fewer than a quarter of the pairs with the wait on time, which finds a
+///   wait that is on time now and then and late the rest. A wait as precise
+///   as the sleep is delayed by other programs as often as the sleep beside
+///   it, so it ends no later than that sleep in about half the pairs,
+///   however loaded the machine; a quarter is many standard deviations below
+///   half.
 fn on_time(pairs: &[Pair]) -> Result<String, String> {
     let allowed = (WHOLE - ASKED) / 2;
     let sorted = |take: fn(&Pair) -> Duration| {
@@ -251,10 +256,10 @@ fn on_time(pairs: &[Pair]) -> Result<String, String> {
     );
     if waits[0] < ASKED {
         Err(format!("a wait ended early: {seen}"))
+    } else if waits[0] > sleeps[0] + allowed {
+        Err(format!("even the fastest wait was late: {seen}"))
     } else if within < pairs.len() / 4 {
         Err(format!("most waits were late: {seen}"))
-    } else if waits[0] > sleeps[0] + allowed && within < pairs.len() * 3 / 4 {
-        Err(format!("even the fastest wait was late: {seen}"))
     } else {
         Ok(seen)
     }
@@ -270,7 +275,7 @@ fn time_out(bell: &Doorbell, waiter: &mut Waiter, timeout: Duration) {
 fn a_precise_wait_times_out_on_time() {
     let (_memory, owner, _other) = doorbell_pair();
     let mut waiter = Waiter::precise().unwrap();
-    let pairs = timed_pairs(|_| time_out(&owner, &mut waiter, ASKED));
+    let pairs = timed_pairs(PAIRS, |_| time_out(&owner, &mut waiter, ASKED));
     match on_time(&pairs) {
         Ok(seen) => eprintln!("{seen}"),
         Err(why) => panic!("{why}"),
@@ -283,19 +288,20 @@ fn a_precise_wait_times_out_on_time() {
 fn a_wait_counted_in_whole_milliseconds_is_found_late() {
     let (_memory, owner, _other) = doorbell_pair();
     let mut waiter = Waiter::precise().unwrap();
-    let pairs = timed_pairs(|_| time_out(&owner, &mut waiter, WHOLE));
+    let pairs = timed_pairs(PAIRS, |_| time_out(&owner, &mut waiter, WHOLE));
     let why = on_time(&pairs).expect_err("a millisecond wait passed for a precise one");
     eprintln!("{why}");
 }
 
 /// It also fails a wait that is on time now and then but usually a scheduler
-/// tick (15.6 ms) late, which the fastest waits would not show.
+/// tick (15.6 ms) late, which the fastest waits would not show. A hundred
+/// pairs are enough to see it, and each costs 15 ms.
 #[test]
 fn a_wait_that_is_usually_late_is_found_late() {
     let (_memory, owner, _other) = doorbell_pair();
     let mut waiter = Waiter::precise().unwrap();
     let tick = Duration::from_micros(15_600);
-    let pairs = timed_pairs(|i| {
+    let pairs = timed_pairs(101, |i| {
         let late = if i % 10 == 0 { Duration::ZERO } else { tick };
         time_out(&owner, &mut waiter, ASKED + late);
     });

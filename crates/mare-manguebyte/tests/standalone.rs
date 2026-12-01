@@ -88,7 +88,7 @@ fn a_standalone_plugin_plays_through_a_hub() {
         },
         ..StandaloneOptions::default()
     };
-    let app = Standalone::<Steady>::start_on(manager, options, None).unwrap();
+    let app = Standalone::<Steady>::start_on(manager, options).unwrap();
     assert_eq!(app.sample_rate(), 48_000.0);
     assert!(
         app.device_name().contains(name.as_str()),

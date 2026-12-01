@@ -14,16 +14,16 @@ mare-client.workspace = true
 mare-sys.workspace = true
 # The framework, at a fixed revision of its public repository. MIDI stays
 # with Manguebyte's device manager, so its MIDI feature is not needed here.
-manguebyte-core = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "3369941529918eb87d3e71d3f59aecbbace964c4" }
-manguebyte-devices = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "3369941529918eb87d3e71d3f59aecbbace964c4", default-features = false }
+manguebyte-core = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "44da4f1c2179d7be7a14d1bc06adbc329925e46d" }
+manguebyte-devices = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "44da4f1c2179d7be7a14d1bc06adbc329925e46d", default-features = false }
 
 [dev-dependencies]
 mare-hub.workspace = true
 # A plugin run by Manguebyte's standalone, playing through a hub.
-manguebyte-dsp = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "3369941529918eb87d3e71d3f59aecbbace964c4" }
-manguebyte-params = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "3369941529918eb87d3e71d3f59aecbbace964c4" }
-manguebyte-plugin = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "3369941529918eb87d3e71d3f59aecbbace964c4" }
-manguebyte-standalone = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "3369941529918eb87d3e71d3f59aecbbace964c4" }
+manguebyte-dsp = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "44da4f1c2179d7be7a14d1bc06adbc329925e46d" }
+manguebyte-params = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "44da4f1c2179d7be7a14d1bc06adbc329925e46d" }
+manguebyte-plugin = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "44da4f1c2179d7be7a14d1bc06adbc329925e46d" }
+manguebyte-standalone = { git = "https://github.com/alessonqueirozdev-hub/manguebyte", rev = "44da4f1c2179d7be7a14d1bc06adbc329925e46d" }
 
 [lints]
 workspace = true

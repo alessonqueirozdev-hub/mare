@@ -413,26 +413,27 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
 name = "manguebyte-core"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 
 [[package]]
 name = "manguebyte-devices"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 dependencies = [
  "cpal",
  "manguebyte-core",
  "manguebyte-dsp",
  "manguebyte-midi",
  "manguebyte-ump-io",
+ "manguebyte-wasapi",
  "midir",
 ]
 
 [[package]]
 name = "manguebyte-dsp"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 dependencies = [
  "manguebyte-core",
  "manguebyte-midi",
@@ -440,21 +441,21 @@ dependencies = [
 
 [[package]]
 name = "manguebyte-midi"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 
 [[package]]
 name = "manguebyte-params"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 dependencies = [
  "manguebyte-core",
 ]
 
 [[package]]
 name = "manguebyte-plugin"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 dependencies = [
  "manguebyte-core",
  "manguebyte-dsp",
@@ -464,8 +465,8 @@ dependencies = [
 
 [[package]]
 name = "manguebyte-standalone"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 dependencies = [
  "manguebyte-core",
  "manguebyte-devices",
@@ -477,10 +478,18 @@ dependencies = [
 
 [[package]]
 name = "manguebyte-ump-io"
-version = "0.1.0"
-source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=3369941529918eb87d3e71d3f59aecbbace964c4#3369941529918eb87d3e71d3f59aecbbace964c4"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "manguebyte-wasapi"
+version = "0.2.0"
+source = "git+https://github.com/alessonqueirozdev-hub/manguebyte?rev=44da4f1c2179d7be7a14d1bc06adbc329925e46d#44da4f1c2179d7be7a14d1bc06adbc329925e46d"
+dependencies = [
+ "windows",
 ]
 
 [[package]]

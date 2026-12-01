@@ -7,6 +7,15 @@ break the protocol and the API.
 
 ## Unreleased
 
+### Manguebyte 0.2.0
+
+- `mare-manguebyte` is pinned to Manguebyte 44da4f1 (was 3369941), still a
+  fixed revision of its public repository, at version 0.2.0. The backend
+  needed no change. `Standalone::start_on` now takes the manager and the
+  options only (the MIDI output moved into the settings), which the
+  standalone test follows. On Windows the framework now brings its
+  `manguebyte-wasapi` crate.
+
 ### Clearer errors when there is no hub to use
 
 - `mare_client::probe` no longer reports the registry a dead hub left behind

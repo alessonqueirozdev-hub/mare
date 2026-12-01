@@ -40,7 +40,8 @@ pub const MARE_OK: i32 = 0;
 pub const MARE_NO_HUB: i32 = 1;
 /// The hub is starting or stopping.
 pub const MARE_HUB_NOT_RUNNING: i32 = 2;
-/// The hub's registry has another layout (another version of MARÉ).
+/// The hub's registry has another layout (another major version of MARÉ), is
+/// too small, or is corrupt.
 pub const MARE_BAD_REGISTRY: i32 = 3;
 /// The configuration asks for something the protocol cannot hold.
 pub const MARE_BAD_CONFIG: i32 = 4;

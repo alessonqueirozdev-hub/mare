@@ -49,7 +49,7 @@ enum {
     MARE_OK = 0,              /* done; for a cycle call, the cycle ran */
     MARE_NO_HUB = 1,          /* no hub of that name is running */
     MARE_HUB_NOT_RUNNING = 2, /* the hub is starting or stopping */
-    MARE_BAD_REGISTRY = 3,    /* the hub is another version of MARÉ */
+    MARE_BAD_REGISTRY = 3,    /* another version of MARÉ, or a corrupt hub */
     MARE_BAD_CONFIG = 4,      /* the configuration cannot be laid out */
     MARE_FULL = 5,            /* the hub has no free slot */
     MARE_REJECTED = 6,        /* the hub refused the client */

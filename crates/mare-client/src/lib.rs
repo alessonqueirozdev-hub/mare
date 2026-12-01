@@ -39,11 +39,11 @@ use std::ptr::NonNull;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use mare_protocol::LayoutError;
 use mare_protocol::registry::{
-    RegistryControl, RegistryHeader, RegistryLayout, RegistrySlot, RegistryView, hub_state,
-    reject_reason, slot_state,
+    REGISTRY_MAGIC, RegistryControl, RegistryHeader, RegistryLayout, RegistrySlot, RegistryView,
+    hub_state, reject_reason, slot_state,
 };
+use mare_protocol::{LayoutError, VERSION_MAJOR};
 
 pub use mare_protocol::registry::LatencySource;
 use mare_protocol::ring::{RingConsumer, RingProducer, UmpEvent};
@@ -138,11 +138,13 @@ impl HubLatency {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ConnectError {
-    /// No hub of that name is running.
+    /// No hub of that name is running: there is no registry under the name,
+    /// or only one whose hub's process has ended.
     NoHub(io::Error),
     /// The hub's registry exists, but the hub is starting or stopping.
     HubNotRunning,
-    /// The registry does not follow this layout (another version?).
+    /// The registry does not follow this layout: another major version, too
+    /// small, or corrupt.
     BadRegistry(LayoutError),
     /// The configuration has no layout.
     Config(LayoutError),
@@ -166,7 +168,7 @@ impl fmt::Display for ConnectError {
             Self::Full => write!(f, "the hub has no free slot"),
             Self::Rejected(reason) => write!(f, "the hub refused the client (reason {reason})"),
             Self::Timeout => write!(f, "the hub did not answer in time"),
-            Self::Io(e) => write!(f, "{e}"),
+            Self::Io(e) => write!(f, "the operating system refused: {e}"),
         }
     }
 }
@@ -278,43 +280,125 @@ impl HubInfo {
     }
 }
 
-/// Opens the registry of the hub called `hub`, checks that the hub runs,
-/// and returns the mapping with its header and control block.
-fn open_registry(
-    hub: &HubName,
-) -> Result<(SharedMemory, RegistryHeader, RegistryLayout), ConnectError> {
-    let registry = SharedMemory::open(&hub.registry()).map_err(ConnectError::NoHub)?;
-    let mapped = registry.len() as u64;
-    // SAFETY: the mapping lives in `registry`, returned with the header.
-    let header = unsafe { RegistryHeader::read_from(registry.base(), mapped) }
+/// A hub's registry, opened and checked.
+struct Registry {
+    /// The mapping, which everything read from it must not outlive.
+    memory: SharedMemory,
+    header: RegistryHeader,
+    layout: RegistryLayout,
+    hub_process: ProcessWatch,
+}
+
+/// Why the registry could not be opened by its name.
+fn cannot_open(error: io::Error) -> ConnectError {
+    match error.kind() {
+        io::ErrorKind::NotFound => ConnectError::NoHub(error),
+        // The name exists with no bytes behind it (not possible on Windows).
+        io::ErrorKind::InvalidData => ConnectError::BadRegistry(LayoutError::Truncated {
+            needed: RegistryLayout::SLOTS_OFFSET,
+            available: 0,
+        }),
+        _ => ConnectError::Io(error),
+    }
+}
+
+/// Why a registry of `mapped` bytes, whose hub state is `state` and not
+/// running, is refused.
+fn not_running(header: &RegistryHeader, state: u32, mapped: u64) -> ConnectError {
+    // Another major version may keep something else where this one keeps the
+    // state, so its header is believed first.
+    if header.magic == REGISTRY_MAGIC && header.version_major != VERSION_MAJOR {
+        return ConnectError::BadRegistry(LayoutError::VersionMismatch {
+            found: header.version_major,
+        });
+    }
+    if state == hub_state::STARTING || state == hub_state::STOPPED {
+        // The header may not be written yet, so nothing more is read in it.
+        return ConnectError::HubNotRunning;
+    }
+    // No hub writes any other value: say what is wrong with the registry.
+    let error = RegistryLayout::validate(header, mapped).err();
+    ConnectError::BadRegistry(error.unwrap_or(LayoutError::Mismatch { field: "hub_state" }))
+}
+
+/// A watch of the hub's process, `pid` as its registry says. A hub that
+/// ended without saying so leaves its registry behind where names outlive
+/// their users (not Windows).
+fn watch_hub(pid: u32) -> Result<ProcessWatch, ConnectError> {
+    // No hub has the id 0, which `kill` reads as the caller's own group.
+    if pid == 0 {
+        return Err(ConnectError::BadRegistry(LayoutError::Mismatch {
+            field: "hub_pid",
+        }));
+    }
+    let gone = || {
+        ConnectError::NoHub(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("its registry names process {pid}, which is not running"),
+        ))
+    };
+    match ProcessWatch::open(pid) {
+        // On Windows a process that has ended can still be opened.
+        Ok(watch) if watch.has_exited() => Err(gone()),
+        Ok(watch) => Ok(watch),
+        Err(error) => match error.kind() {
+            io::ErrorKind::NotFound | io::ErrorKind::InvalidInput => Err(gone()),
+            _ => Err(ConnectError::Io(error)),
+        },
+    }
+}
+
+/// Opens the registry of the hub called `hub`, and checks that it follows
+/// this layout and that the hub runs.
+fn open_registry(hub: &HubName) -> Result<Registry, ConnectError> {
+    let memory = SharedMemory::open(&hub.registry()).map_err(cannot_open)?;
+    let mapped = memory.len() as u64;
+    // SAFETY: the mapping lives in `memory`, returned with the header.
+    let header = unsafe { RegistryHeader::read_from(memory.base(), mapped) }
         .map_err(ConnectError::BadRegistry)?;
     // SAFETY: `read_from` checked the control block is mapped.
-    let control = unsafe { RegistryView::control_at(registry.base()) };
-    if control.hub_state.load(Ordering::Acquire) != hub_state::RUNNING {
-        return Err(ConnectError::HubNotRunning);
+    let control = unsafe { RegistryView::control_at(memory.base()) };
+    let state = control.hub_state.load(Ordering::Acquire);
+    if state != hub_state::RUNNING {
+        return Err(not_running(&header, state, mapped));
     }
     // Read again now that RUNNING has published it.
     // SAFETY: as above.
-    let header = unsafe { RegistryHeader::read_from(registry.base(), mapped) }.unwrap_or(header);
+    let header = unsafe { RegistryHeader::read_from(memory.base(), mapped) }.unwrap_or(header);
     let layout = RegistryLayout::validate(&header, mapped).map_err(ConnectError::BadRegistry)?;
-    Ok((registry, header, layout))
+    let hub_process = watch_hub(header.hub_pid)?;
+    Ok(Registry {
+        memory,
+        header,
+        layout,
+        hub_process,
+    })
 }
 
 /// How the hub called `hub` runs, without connecting to it: for a program
 /// that lists the hubs it could use. It maps the hub's registry for a moment
 /// and takes no slot.
+///
+/// It fails as [`Client::connect`] does before it takes a slot:
+/// [`ConnectError::NoHub`], [`ConnectError::HubNotRunning`],
+/// [`ConnectError::BadRegistry`] or [`ConnectError::Io`].
 pub fn probe(hub: &HubName) -> Result<HubInfo, ConnectError> {
-    let (registry, header, _) = open_registry(hub)?;
+    let registry = open_registry(hub)?;
     // SAFETY: `open_registry` checked the control block is mapped; the
     // mapping outlives this read.
-    let control = unsafe { RegistryView::control_at(registry.base()) };
-    Ok(HubInfo::read(&header, control))
+    let control = unsafe { RegistryView::control_at(registry.memory.base()) };
+    Ok(HubInfo::read(&registry.header, control))
 }
 
 impl Client {
     /// Connects to the hub called `hub`.
     pub fn connect(hub: &HubName, config: &ClientConfig) -> Result<Self, ConnectError> {
-        let (registry, header, layout) = open_registry(hub)?;
+        let Registry {
+            memory: registry,
+            header,
+            layout,
+            hub_process,
+        } = open_registry(hub)?;
         let mapped = registry.len() as u64;
         // SAFETY: `open_registry` checked the control block is mapped.
         let control = unsafe { RegistryView::control_at(registry.base()) };
@@ -333,11 +417,9 @@ impl Client {
         let segment_header = segment_layout
             .header(&config.name, config.latency_frames)
             .map_err(ConnectError::Config)?;
-        let hub_process = ProcessWatch::open(header.hub_pid).map_err(ConnectError::NoHub)?;
         // A second watch of the hub, for the waiter, so that a wait ends the
         // moment the hub's process does.
-        let waiter = Waiter::coarse()
-            .watching(ProcessWatch::open(header.hub_pid).map_err(ConnectError::NoHub)?);
+        let waiter = Waiter::coarse().watching(watch_hub(header.hub_pid)?);
 
         // Take a free slot.
         let (slot, slot_ref) = (0..registry_view.slot_count())

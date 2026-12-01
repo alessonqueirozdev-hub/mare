@@ -508,6 +508,7 @@ dependencies = [
 name = "mare-client"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "mare-protocol",
  "mare-sys",
 ]

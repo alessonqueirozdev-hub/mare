@@ -97,10 +97,14 @@ impl fmt::Display for LayoutError {
             Self::FramesOutOfRange => write!(f, "period length out of range"),
             Self::RingCapacity => write!(f, "ring capacity must be zero or a power of two"),
             Self::SlotCount => write!(f, "slot count out of range"),
-            Self::NameTooLong => write!(f, "client name too long"),
+            Self::NameTooLong => write!(
+                f,
+                "client name longer than {} bytes",
+                segment::NAME_CAPACITY
+            ),
             Self::BadMagic => write!(f, "not a MARÉ segment"),
             Self::VersionMismatch { found } => {
-                write!(f, "layout version {found}, expected {VERSION_MAJOR}")
+                write!(f, "layout major version {found}, expected {VERSION_MAJOR}")
             }
             Self::Mismatch { field } => write!(f, "field `{field}` does not match the layout"),
             Self::Truncated { needed, available } => {

@@ -7,6 +7,29 @@ break the protocol and the API.
 
 ## Unreleased
 
+### Clearer errors when there is no hub to use
+
+- `mare_client::probe` no longer reports the registry a dead hub left behind
+  (not on Windows) as a running hub: it is `ConnectError::NoHub`, as
+  `Client::connect` says it.
+- A registry of another major version is `ConnectError::BadRegistry` whatever
+  its hub state reads as, not "the hub is not running"; so are a state no hub
+  writes, a hub process id of zero, and a registry of no bytes.
+- A registry the system will not let the user open is `ConnectError::Io`
+  ("the operating system refused: ..."), no longer `NoHub`.
+- `LayoutError`'s messages say "layout major version" and the longest client
+  name, 64 bytes.
+- `mare-client` has tests of these errors, on registries made by hand, among
+  them every byte of the header and control block damaged: none panics.
+
+### Tests that hold what they measure
+
+- `docs/LAYOUT.md` states layout minor version 4 in both header tables (it
+  said 2), and a test holds its versions to the ones the code writes.
+- The precise wait's timing test judges each wait against the system's own
+  sleep of the same length, measured beside it, instead of fixed figures that
+  a busy machine broke; two tests show it fails late waits (TECH_DEBT 13).
+
 ### Latency, said to programs (layout 0.4)
 
 - The registry's control block says the device's latency: frames from a
